@@ -1,0 +1,70 @@
+{
+    "model_version": "rf_v1",
+    "algorithm": "RandomForestClassifier",
+    "parameters": {
+        "n_estimators": 100,
+        "max_depth": 12,
+        "min_samples_leaf": 5,
+        "class_weight": "balanced_subsample"
+    },
+    "random_state": 42,
+    "sampling": {
+        "method": "all_frauds_and_10_percent_normals",
+        "train_original_rows": 6082007,
+        "train_original_frauds": 5781,
+        "train_used_rows": 613402,
+        "train_used_frauds": 5781
+    },
+    "threshold": 0.9577599962796856,
+    "features": [
+        "step",
+        "amount",
+        "nbOperations24",
+        "sommeMontants24",
+        "moyenneHistorique24",
+        "ecartMontantCourant",
+        "tauxTransfer24",
+        "tauxCashOut24",
+        "hasProfile",
+        "type",
+        "historyStatus"
+    ],
+    "metrics": {
+        "validation": {
+            "transactions": 191147,
+            "fraudes_reelles": 1180,
+            "precision": 0.5941043083900227,
+            "recall": 0.22203389830508474,
+            "f1_score": 0.3232572486119679,
+            "pr_auc": 0.27914230464526824,
+            "matrice_confusion": [
+                [
+                    189788,
+                    179
+                ],
+                [
+                    918,
+                    262
+                ]
+            ]
+        },
+        "test": {
+            "transactions": 89466,
+            "fraudes_reelles": 1252,
+            "precision": 0.6588983050847458,
+            "recall": 0.24840255591054314,
+            "f1_score": 0.36078886310904873,
+            "pr_auc": 0.3523157445547382,
+            "matrice_confusion": [
+                [
+                    88053,
+                    161
+                ],
+                [
+                    941,
+                    311
+                ]
+            ]
+        }
+    }
+}
