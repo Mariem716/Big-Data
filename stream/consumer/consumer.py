@@ -1,14 +1,13 @@
 
+import os
 import argparse
 import csv
 import json
 import sqlite3
-import time
 from datetime import datetime
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 
 from scipy.sparse import csr_matrix, hstack
@@ -22,7 +21,15 @@ from kafka import KafkaConsumer
 ROOT = Path(__file__).resolve().parents[2]
 
 MODEL_PATH = ROOT / "ml" / "models" / "fraud_model_v1.joblib"
-SQLITE_PATH = ROOT / "results" / "serving" / "mr2_batch_v1.sqlite"
+
+# Version du profil historique : v1 par defaut, v2 si demandee
+PROFILE_VERSION = os.getenv("PROFILE_VERSION", "v1")
+
+# Chemin SQLite genere automatiquement selon la version
+SQLITE_PATH = (
+    ROOT / "results" / "serving"
+    / f"mr2_batch_{PROFILE_VERSION}.sqlite"
+)
 
 LOG_DIR = ROOT / "stream" / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -33,11 +40,11 @@ STATE_DB = LOG_DIR / "consumer_state.sqlite"
 
 KAFKA_SERVER = "localhost:9092"
 KAFKA_TOPIC = "paysim-transactions"
-KAFKA_GROUP = "paysim-consumer-v1"
 
-PROFILE_VERSION = "v1"
+# Groupe Kafka different selon la version du profil
+KAFKA_GROUP = f"paysim-consumer-{PROFILE_VERSION}"
+
 RULE_AMOUNT_LIMIT = 200000.0
-
 COMMIT_EVERY = 100
 
 
@@ -48,7 +55,9 @@ COMMIT_EVERY = 100
 print("Chargement du modele ML...")
 
 if not MODEL_PATH.exists():
-    raise FileNotFoundError(MODEL_PATH)
+    raise FileNotFoundError(
+        f"Modele introuvable : {MODEL_PATH}"
+    )
 
 package = joblib.load(MODEL_PATH)
 
@@ -70,8 +79,12 @@ print("Seuil ML :", THRESHOLD)
 # 3. CONNEXION SQLITE EN LECTURE SEULE
 # ==================================================
 
+print("Base historique selectionnee :", SQLITE_PATH)
+
 if not SQLITE_PATH.exists():
-    raise FileNotFoundError(SQLITE_PATH)
+    raise FileNotFoundError(
+        f"Base historique introuvable : {SQLITE_PATH}"
+    )
 
 sqlite_uri = f"file:{SQLITE_PATH.as_posix()}?mode=ro"
 
@@ -87,7 +100,7 @@ print("Version des profils :", PROFILE_VERSION)
 
 
 # ==================================================
-# 4. BASE DE TRAÇABILITE DU CONSUMER
+# 4. BASE DE TRACABILITE DU CONSUMER
 # ==================================================
 
 state_db = sqlite3.connect(STATE_DB)
@@ -167,6 +180,7 @@ def get_historical_profile(account, current_step):
         (account, PROFILE_VERSION, current_step)
     ).fetchone()
 
+    # Aucun profil historique disponible
     if row is None:
         return {
             "nbOperations24": 0.0,
@@ -180,13 +194,26 @@ def get_historical_profile(account, current_step):
             "profile_step": None
         }
 
+    # Profil disponible
     return {
-        "nbOperations24": float(row["nbOperations24"] or 0),
-        "sommeMontants24": float(row["sommeMontants24"] or 0),
-        "moyenneHistorique24": float(row["moyenneHistorique24"] or 0),
-        "ecartMontantCourant": float(row["ecartMontantCourant"] or 0),
-        "tauxTransfer24": float(row["tauxTransfer24"] or 0),
-        "tauxCashOut24": float(row["tauxCashOut24"] or 0),
+        "nbOperations24": float(
+            row["nbOperations24"] or 0
+        ),
+        "sommeMontants24": float(
+            row["sommeMontants24"] or 0
+        ),
+        "moyenneHistorique24": float(
+            row["moyenneHistorique24"] or 0
+        ),
+        "ecartMontantCourant": float(
+            row["ecartMontantCourant"] or 0
+        ),
+        "tauxTransfer24": float(
+            row["tauxTransfer24"] or 0
+        ),
+        "tauxCashOut24": float(
+            row["tauxCashOut24"] or 0
+        ),
         "historyStatus": row["historyStatus"],
         "hasProfile": 1,
         "profile_step": int(row["step"])
@@ -230,7 +257,9 @@ def calculate_ml_score(event, profile):
         format="csr"
     )
 
-    return float(model.predict_proba(X)[0, 1])
+    return float(
+        model.predict_proba(X)[0, 1]
+    )
 
 
 # ==================================================
@@ -244,7 +273,7 @@ def evaluate_event(event, profile):
     transaction_type = str(event["type"])
     amount = float(event["amount"])
 
-    # Regle explicite : TRANSFER d'au moins 200000
+    # Regle : TRANSFER d'au moins 200000
     rule_triggered = (
         transaction_type == "TRANSFER"
         and amount >= RULE_AMOUNT_LIMIT
@@ -253,7 +282,7 @@ def evaluate_event(event, profile):
     # Decision ML
     ml_triggered = score >= THRESHOLD
 
-    # Fusion : alerte si la regle OU le ML est declenche
+    # Fusion : regle OU ML
     is_alert = rule_triggered or ml_triggered
 
     reasons = []
@@ -297,11 +326,22 @@ ALERT_FIELDS = [
 
 def open_csv(path, fields):
 
-    file_exists = path.exists() and path.stat().st_size > 0
+    file_exists = (
+        path.exists()
+        and path.stat().st_size > 0
+    )
 
-    f = open(path, "a", newline="", encoding="utf-8")
+    f = open(
+        path,
+        "a",
+        newline="",
+        encoding="utf-8"
+    )
 
-    writer = csv.DictWriter(f, fieldnames=fields)
+    writer = csv.DictWriter(
+        f,
+        fieldnames=fields
+    )
 
     if not file_exists:
         writer.writeheader()
@@ -310,19 +350,22 @@ def open_csv(path, fields):
 
 
 journal_file, journal_writer = open_csv(
-    JOURNAL_FILE, JOURNAL_FIELDS
+    JOURNAL_FILE,
+    JOURNAL_FIELDS
 )
 
 alerts_file, alerts_writer = open_csv(
-    ALERTS_FILE, ALERT_FIELDS
+    ALERTS_FILE,
+    ALERT_FIELDS
 )
 
 
 # ==================================================
-# 9. CONSUMER KAFKA
+# 9. PARAMETRES DU CONSUMER
 # ==================================================
 
 parser = argparse.ArgumentParser()
+
 parser.add_argument(
     "--limit",
     type=int,
@@ -331,6 +374,11 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
+
+
+# ==================================================
+# 10. CONNEXION KAFKA
+# ==================================================
 
 consumer = KafkaConsumer(
     KAFKA_TOPIC,
@@ -348,6 +396,11 @@ print("\nConsumer Kafka demarre.")
 print("Topic :", KAFKA_TOPIC)
 print("Groupe :", KAFKA_GROUP)
 
+
+# ==================================================
+# 11. TRAITEMENT DES TRANSACTIONS
+# ==================================================
+
 processed_count = 0
 duplicate_count = 0
 alert_count = 0
@@ -357,7 +410,10 @@ try:
 
     while True:
 
-        if args.limit is not None and processed_count >= args.limit:
+        if (
+            args.limit is not None
+            and processed_count >= args.limit
+        ):
             break
 
         records = consumer.poll(
@@ -366,6 +422,7 @@ try:
         )
 
         if not records:
+
             idle_polls += 1
 
             if idle_polls >= 10:
@@ -385,14 +442,17 @@ try:
                 step = int(event["step"])
                 account = str(event["nameOrig"])
 
-                # Recuperation de l'historique strictement anterieur
+                # Recuperation de l'historique anterieur
                 profile = get_historical_profile(
                     account,
                     step
                 )
 
-                # Scoring : aucun usage de isFraud ici
-                decision = evaluate_event(event, profile)
+                # Scoring sans utiliser isFraud
+                decision = evaluate_event(
+                    event,
+                    profile
+                )
 
                 score = decision["score"]
                 is_alert = decision["is_alert"]
@@ -401,8 +461,10 @@ try:
                     timespec="seconds"
                 )
 
-                # Verite terrain : conservee uniquement pour evaluation
-                ground_truth = int(event.get("isFraud", 0))
+                # Verite terrain : evaluation uniquement
+                ground_truth = int(
+                    event.get("isFraud", 0)
+                )
 
                 cursor = state_db.execute("""
                     INSERT OR IGNORE INTO processed_events (
@@ -435,12 +497,15 @@ try:
                     processed_at
                 ))
 
-                # Event deja traite : aucune nouvelle alerte
+                # Transaction deja traitee
                 if cursor.rowcount == 0:
+
                     duplicate_count += 1
                     processed_count += 1
+
                     continue
 
+                # Generation d'une alerte
                 if is_alert:
 
                     state_db.execute("""
@@ -496,6 +561,7 @@ try:
                         f"raison={decision['reason']}"
                     )
 
+                # Journal de traitement
                 journal_writer.writerow({
                     "event_id": event_id,
                     "step": step,
@@ -522,6 +588,7 @@ try:
                 processed_count += 1
 
                 if processed_count % COMMIT_EVERY == 0:
+
                     consumer.commit()
 
                     journal_file.flush()
@@ -532,7 +599,7 @@ try:
                         f"| Alertes : {alert_count}"
                     )
 
-        # Commit apres chaque lot recu
+        # Commit apres chaque lot
         state_db.commit()
         consumer.commit()
 
@@ -542,11 +609,17 @@ finally:
     consumer.commit()
 
     consumer.close()
+
     history_db.close()
     state_db.close()
 
     journal_file.close()
     alerts_file.close()
+
+
+# ==================================================
+# 12. BILAN FINAL
+# ==================================================
 
 print("\n" + "=" * 55)
 print("TRAITEMENT CONSUMER TERMINE")
@@ -555,6 +628,9 @@ print("=" * 55)
 print("Messages traites :", processed_count)
 print("Doublons ignores :", duplicate_count)
 print("Alertes generees :", alert_count)
+
+print("Modele utilise :", MODEL_VERSION)
+print("Version profils :", PROFILE_VERSION)
 
 print("Journal :", JOURNAL_FILE)
 print("Alertes :", ALERTS_FILE)

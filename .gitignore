@@ -48,3 +48,5 @@ stream/logs/consumer_state.sqlite
 # Résultats volumineux générés localement
 results/batch/v1/mr2_batch_v1.tsv
 results/serving/mr2_batch_v1.sqlite
+
+results/serving/mr2_batch_v2.sqlite
