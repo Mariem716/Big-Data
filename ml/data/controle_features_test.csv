@@ -1,0 +1,3 @@
+step,type,amount,nbOperations24,sommeMontants24,moyenneHistorique24,ecartMontantCourant,tauxTransfer24,tauxCashOut24,historyStatus,hasProfile,isFraud
+632,TRANSFER,100.0,1,21813.13,21813.13,47136.56,0.0,0.0,OK,1,0
+632,PAYMENT,50.0,0,0,0,0,0,0,NO_HISTORY,0,0

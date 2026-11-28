@@ -1,0 +1,79 @@
+{
+    "model_version": "v1",
+    "algorithm": "SGDClassifier_log_loss",
+    "epochs": 3,
+    "random_state": 42,
+    "threshold": 0.9393012250087852,
+    "train_rows": 6082007,
+    "train_fraud": 5781,
+    "class_weight_fraud": 32.42018394887693,
+    "features": [
+        "step",
+        "amount",
+        "nbOperations24",
+        "sommeMontants24",
+        "moyenneHistorique24",
+        "ecartMontantCourant",
+        "tauxTransfer24",
+        "tauxCashOut24",
+        "hasProfile",
+        "type",
+        "historyStatus"
+    ],
+    "metrics": {
+        "train": {
+            "transactions": 6082007,
+            "fraudes_reelles": 5781,
+            "precision": 0.03926864741325577,
+            "recall": 0.09807991696938247,
+            "f1_score": 0.056083086053412466,
+            "pr_auc": 0.012373701192078684,
+            "matrice_confusion": [
+                [
+                    6062354,
+                    13872
+                ],
+                [
+                    5214,
+                    567
+                ]
+            ]
+        },
+        "validation": {
+            "transactions": 191147,
+            "fraudes_reelles": 1180,
+            "precision": 0.1657754010695187,
+            "recall": 0.1576271186440678,
+            "f1_score": 0.16159860990443092,
+            "pr_auc": 0.09351610826302004,
+            "matrice_confusion": [
+                [
+                    189031,
+                    936
+                ],
+                [
+                    994,
+                    186
+                ]
+            ]
+        },
+        "test": {
+            "transactions": 89466,
+            "fraudes_reelles": 1252,
+            "precision": 0.22584772872680742,
+            "recall": 0.2819488817891374,
+            "f1_score": 0.2507992895204263,
+            "pr_auc": 0.21052144609046372,
+            "matrice_confusion": [
+                [
+                    87004,
+                    1210
+                ],
+                [
+                    899,
+                    353
+                ]
+            ]
+        }
+    }
+}
